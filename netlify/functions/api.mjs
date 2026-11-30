@@ -133,13 +133,12 @@ export default async (req, context) => {
       if (CODE && clean(b.code, 20).toUpperCase() !== CODE) return json({ error: "El código del evento no es correcto." }, 403);
       const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), area: clean(b.area, 40) };
       if (r.name.length < 3) return json({ error: "Escribí tu nombre y apellido." }, 400);
-      if (r.challenge.length < 8) return json({ error: "Contanos tu desafío (mínimo 8 caracteres)." }, 400);
       if (b.consent !== true) return json({ error: "Necesitamos tu consentimiento para mostrar la foto." }, 400);
       const full = decodeImage(b.full, MAX_FULL), thumb = decodeImage(b.thumb, MAX_THUMB);
       if (!full || !thumb) return json({ error: "La foto no es válida o supera los 2 MB." }, 400);
 
       const [settings, all] = await Promise.all([getSettings(store), readPrefix(store, "m/")]);
-      const dup = all.find((x) => x.name.toLowerCase() === r.name.toLowerCase() && x.challenge.toLowerCase() === r.challenge.toLowerCase());
+      const dup = all.find((x) => x.name.toLowerCase() === r.name.toLowerCase() && (r.challenge ? (x.challenge || "").toLowerCase() === r.challenge.toLowerCase() : Date.now() - (x.at || 0) < 120_000));
       if (dup) return json({ ok: true, id: dup.id, status: dup.status, duplicate: true, position: all.filter((x) => x.status === "ok").findIndex((x) => x.id === dup.id) + 1 });
       if (all.length >= settings.limit) return json({ error: `¡El tablero ya está completo con ${settings.limit} fotos!` }, 409);
 
