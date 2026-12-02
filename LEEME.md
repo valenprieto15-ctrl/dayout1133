@@ -34,9 +34,10 @@ Tablero de corcho en vivo: cada persona sube su foto en Foods + su desafío 2027
 - **Fotos:** subir varias fotos a mano (arrastrar y soltar), editar nombre/área/agradecimiento/inclinación, borrar.
 - **Logos y decoración:** subir logos (PNG/SVG/JPG), agregar post-its y "Mover y editar en el tablero" (arrastrar, rotar, agrandar, capa, color, texto, borrar).
 - **Ajustes:** título, subtítulo, límite (140), chinches/cinta, desorden, velocidad de animaciones, recorrido automático, decoración por defecto.
+- **Reporte Excel:** Exportar → **Reporte Excel con todas las respuestas**. Descarga un `.xlsx` con la hoja *Respuestas* (fecha y hora, nombre, área, mensaje, estado: en el tablero / pendiente / foto borrada / no entró por tablero completo), *Resumen por área* y *Resumen por estado*. El registro se guarda en Netlify y no se pierde al borrar fotos; para vaciarlo usá **Borrar registro de respuestas**.
 - **Exportar:** HTML con todas las fotos (funciona sin internet), ZIP con fotos + CSV, CSV, PNG del tablero en alta.
 - **Demo:** 20/60/120/140 fotos de prueba con mensajes "Gracias a FOODS por:" de distintos largos (solo en tu dispositivo) y botones para probar animación, recorrido y festejo.
 
 ## Antes del evento
-- Probá con 2 o 3 celulares y luego Exportar → **Borrar todas las fotos**.
+- Probá con 2 o 3 celulares y luego Exportar → **Borrar todas las fotos** y **Borrar registro de respuestas**.
 - Las fotos y nombres quedan guardados en Netlify y cualquiera con el link puede verlas. Validalo con IT / Data Privacy antes de usarlo.

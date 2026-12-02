@@ -5,6 +5,7 @@
 //   d/<id>            elementos decorativos (JSON)
 //   di/<id>           imagen de un elemento decorativo (binario)
 //   settings          configuración del tablero (JSON)
+//   log/<id>          registro permanente de cada respuesta (no se borra al borrar fotos)
 import { getStore } from "@netlify/blobs";
 
 const ADMIN_FALLBACK = "FoodsArgentina"; // se puede reemplazar con la variable de entorno ADMIN_KEY
@@ -64,6 +65,19 @@ async function deletePrefix(store, prefix) {
   blobs.forEach((b) => memo.delete(b.key));
   return blobs.length;
 }
+
+// Registro permanente de respuestas (para el reporte en Excel)
+async function logPut(store, entry) {
+  try { await store.setJSON(`log/${entry.id}`, entry); } catch (e) { console.error("log", e); }
+}
+async function logPatch(store, id, patch) {
+  try {
+    const prev = (await store.get(`log/${id}`, { type: "json" })) || (await store.get(`m/${id}`, { type: "json" }));
+    if (!prev) return;
+    await store.setJSON(`log/${id}`, { ...prev, ...patch });
+  } catch (e) { console.error("log", e); }
+}
+const logFrom = (meta, source) => ({ id: meta.id, name: meta.name, area: meta.area, thanks: meta.thanks, challenge: meta.challenge, at: meta.at, status: meta.status, source });
 
 // Límite básico por IP (generoso: en el evento muchos comparten el mismo wifi)
 const hits = new Map();
@@ -140,13 +154,17 @@ export default async (req, context) => {
       const [settings, all] = await Promise.all([getSettings(store), readPrefix(store, "m/")]);
       const dup = all.find((x) => x.name.toLowerCase() === r.name.toLowerCase() && (r.challenge ? (x.challenge || "").toLowerCase() === r.challenge.toLowerCase() : Date.now() - (x.at || 0) < 120_000));
       if (dup) return json({ ok: true, id: dup.id, status: dup.status, duplicate: true, position: all.filter((x) => x.status === "ok").findIndex((x) => x.id === dup.id) + 1 });
-      if (all.length >= settings.limit) return json({ error: `¡El tablero ya está completo con ${settings.limit} fotos!` }, 409);
+      if (all.length >= settings.limit) {
+        await logPut(store, { id: newId(), ...r, at: Date.now(), status: "full", source: "participante" });
+        return json({ error: `¡El tablero ya está completo con ${settings.limit} fotos!` }, 409);
+      }
 
       const id = newId();
       await store.set(`p/${id}/full`, toAB(full.buf), { metadata: { type: full.type } });
       await store.set(`p/${id}/thumb`, toAB(thumb.buf), { metadata: { type: thumb.type } });
       const meta = { id, ...r, at: Date.now(), status: settings.moderation ? "pending" : "ok", tilt: null };
       await store.setJSON(`m/${id}`, meta);
+      await logPut(store, logFrom(meta, "participante"));
       const position = meta.status === "ok" ? all.filter((x) => x.status === "ok").length + 1 : 0;
       return json({ ok: true, id, status: meta.status, position }, 201);
     }
@@ -172,6 +190,7 @@ export default async (req, context) => {
           if (b.tilt !== undefined) next.tilt = b.tilt === null || b.tilt === "" ? null : num(b.tilt, -30, 30, 0);
           if (b.status === "ok" || b.status === "pending") next.status = b.status;
           await store.setJSON(`m/${b.id}`, next);
+          await logPatch(store, b.id, { name: next.name, area: next.area, thanks: next.thanks, challenge: next.challenge, status: next.status, editedAt: Date.now() });
           return json({ ok: true, item: next });
         }
         const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), thanks: clean(b.thanks, 140), area: clean(b.area, 40) };
@@ -183,15 +202,35 @@ export default async (req, context) => {
         await store.set(`p/${id}/thumb`, toAB(thumb.buf), { metadata: { type: thumb.type } });
         const meta = { id, ...r, at: Date.now(), status: "ok", tilt: null };
         await store.setJSON(`m/${id}`, meta);
+        await logPut(store, logFrom(meta, "organizador"));
         return json({ ok: true, item: meta }, 201);
       }
 
       if (action === "item" && req.method === "DELETE") {
-        if (q("all")) { const n = await deletePrefix(store, "m/"); await deletePrefix(store, "p/"); return json({ ok: true, deleted: n }); }
+        if (q("all")) {
+          const cur = await readPrefix(store, "m/"), now = Date.now();
+          await Promise.all(cur.map((x) => logPatch(store, x.id, { status: "deleted", deletedAt: now })));
+          const n = await deletePrefix(store, "m/"); await deletePrefix(store, "p/"); return json({ ok: true, deleted: n });
+        }
         const id = q("id"); if (!ID_RE.test(id)) return json({ error: "Aporte inválido." }, 400);
+        await logPatch(store, id, { status: "deleted", deletedAt: Date.now() });
         await Promise.all([store.delete(`m/${id}`), store.delete(`p/${id}/full`), store.delete(`p/${id}/thumb`)]);
         memo.delete(`m/${id}`);
         return json({ ok: true });
+      }
+
+      // Registro completo de respuestas (incluye borradas y las que no entraron)
+      if (action === "log" && req.method === "GET") {
+        const [log, cur] = await Promise.all([readPrefix(store, "log/"), readPrefix(store, "m/")]);
+        const byId = new Map(log.map((x) => [x.id, x]));
+        // Aportes anteriores al registro: se suman con su estado actual
+        cur.forEach((x) => { if (!byId.has(x.id)) byId.set(x.id, logFrom(x, "")); else byId.set(x.id, { ...byId.get(x.id), status: x.status }); });
+        const entries = [...byId.values()].sort((a, b) => (a.at || 0) - (b.at || 0));
+        return json({ entries });
+      }
+      if (action === "log" && req.method === "DELETE") {
+        const n = await deletePrefix(store, "log/");
+        return json({ ok: true, deleted: n });
       }
 
       if (action === "decor" && req.method === "POST") {
