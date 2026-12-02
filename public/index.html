@@ -529,6 +529,9 @@ body.screen .stage{width:min(100%,calc((100vh - 140px)*1.6))!important;margin:0 
     </div>
 
     <div class="apane" id="pExp" hidden>
+      <h3>Reporte de respuestas</h3>
+      <div class="row"><button class="btn on" id="expXlsx" type="button">📊 Reporte Excel con todas las respuestas</button></div>
+      <p>Cada respuesta queda registrada aunque después se borre la foto o el tablero esté completo. El Excel trae una hoja con el registro completo (fecha, nombre, área, mensaje y estado) y otra con el resumen por área.</p>
       <h3>Exportar</h3>
       <div class="row">
         <button class="btn" id="expHtml" type="button">⬇ HTML con todas las fotos</button>
@@ -538,7 +541,8 @@ body.screen .stage{width:min(100%,calc((100vh - 140px)*1.6))!important;margin:0 
       </div>
       <p>El HTML funciona sin internet (modo local) y lleva todas las fotos adentro. Con muchas fotos puede pesar 15–25 MB.</p>
       <h3>Zona de peligro</h3>
-      <div class="row"><button class="btn danger" id="clearAll" type="button">🗑 Borrar todas las fotos</button></div>
+      <div class="row"><button class="btn danger" id="clearAll" type="button">🗑 Borrar todas las fotos</button><button class="btn danger" id="clearLog" type="button">🗑 Borrar registro de respuestas</button></div>
+      <p>Borrar las fotos no borra el registro de respuestas. Usá "Borrar registro" solo después de las pruebas, antes del evento.</p>
     </div>
 
     <div class="apane" id="pDemo" hidden>
@@ -2409,6 +2413,47 @@ async function urlBytes(url){if(url.indexOf("data:")===0){var b=atob(url.split("
 $("expZip").addEventListener("click",async function(){var list=visible(),files=[];
   try{for(var i=0;i<list.length;i++){amsg("Descargando foto "+(i+1)+" de "+list.length+"…");files.push({name:"fotos/"+String(i+1).padStart(3,"0")+"_"+slug(list[i].name)+".jpg",data:await urlBytes(fullURL(list[i]))})}
     files.push({name:"aportes.csv",data:new TextEncoder().encode(csvText(list))});download("Moodboard_DayOut_fotos.zip",makeZip(files));amsg("ZIP exportado con "+list.length+" fotos.")}catch(e){amsg("No se pudo armar el ZIP: "+e.message)}});
+// Reporte Excel (.xlsx)
+function xEsc(v){return String(v==null?"":v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function xCol(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function xDate(ms){return (ms-new Date(ms).getTimezoneOffset()*60000)/86400000+25569}
+function xSheet(rows,widths){// rows: arrays de {v,t:"s"|"n"|"d",s}
+  var out=rows.map(function(r,ri){return '<row r="'+(ri+1)+'">'+r.map(function(c,ci){if(c==null||c.v===""||c.v==null)return "";var ref=xCol(ci)+(ri+1),st=c.s?' s="'+c.s+'"':"";
+    if(c.t==="n")return '<c r="'+ref+'"'+st+'><v>'+Number(c.v)+'</v></c>';if(c.t==="d")return '<c r="'+ref+'" s="'+(c.s||2)+'"><v>'+xDate(c.v)+'</v></c>';
+    return '<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xEsc(c.v)+'</t></is></c>'}).join("")+'</row>'}).join("");
+  var last=xCol(widths.length-1)+Math.max(1,rows.length);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+
+    widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+'</cols><sheetData>'+out+'</sheetData>'+(rows.length>1?'<autoFilter ref="A1:'+last+'"/>':"")+'</worksheet>'}
+function makeXlsx(sheets){var enc=new TextEncoder(),f=function(n,t){return {name:n,data:enc.encode(t)}},X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  var files=[f("[Content_Types].xml",X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map(function(s,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join("")+'</Types>'),
+    f("_rels/.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    f("xl/workbook.xml",X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map(function(s,i){return '<sheet name="'+xEsc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join("")+'</sheets>'+sheets.map(function(s,i){return s.filter?'<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xEsc(s.name)+'\'!$A$1:$'+xCol(s.widths.length-1)+'$'+s.rows.length+'</definedName></definedNames>':""}).join("").replace(/<\/definedNames><definedNames>/g,"")+'</workbook>'),
+    f("xl/_rels/workbook.xml.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(s,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join("")+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+    f("xl/styles.xml",X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/><numFmt numFmtId="165" formatCode="0%"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E5A47"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')];
+  sheets.forEach(function(s,i){files.push(f("xl/worksheets/sheet"+(i+1)+".xml",xSheet(s.rows,s.widths)))});
+  return new Blob([makeZip(files)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
+var STATUS_TXT={ok:"En el tablero",pending:"Pendiente de aprobación",deleted:"Foto borrada",full:"No entró (tablero completo)"};
+$("expXlsx").addEventListener("click",async function(){
+  try{var list;
+    if(demo)list=demo.map(function(x){return Object.assign({source:"demo"},x,{at:Date.now()-(demo.length-x.at)*60000})});
+    else if(mode==="online"){if(!canWrite())return;amsg("Armando el reporte…");list=(await api("GET","admin/log")).entries||[]}
+    else list=items.slice();
+    if(!list.length){amsg("Todavía no hay respuestas registradas.");return}
+    var H=function(t){return {v:t,s:1}},T=function(t){return {v:t,s:3}};
+    var rows=[["Nro","Fecha y hora","Nombre y apellido","Área","Gracias a FOODS por…","Desafío 2027","Estado","Cargado por","Última edición","Fecha de borrado"].map(H)];
+    list.forEach(function(it,i){rows.push([{v:i+1,t:"n"},it.at?{v:it.at,t:"d"}:null,{v:it.name||""},{v:it.area||""},T(it.thanks||""),T(it.challenge||""),{v:STATUS_TXT[it.status]||it.status||""},{v:it.source||""},it.editedAt?{v:it.editedAt,t:"d"}:null,it.deletedAt?{v:it.deletedAt,t:"d"}:null])});
+    var areas={},tot=list.length;list.forEach(function(it){var a=it.area||"(sin área)";areas[a]=areas[a]||{n:0,ok:0};areas[a].n++;if(it.status==="ok")areas[a].ok++});
+    var sum=[["Área","Respuestas","En el tablero","% del total"].map(H)];
+    Object.keys(areas).sort(function(a,b){return areas[b].n-areas[a].n||a.localeCompare(b)}).forEach(function(a){sum.push([{v:a},{v:areas[a].n,t:"n"},{v:areas[a].ok,t:"n"},{v:areas[a].n/tot,t:"n",s:4}])});
+    sum.push([{v:"TOTAL",s:1},{v:tot,t:"n"},{v:list.filter(function(x){return x.status==="ok"}).length,t:"n"},{v:1,t:"n",s:4}]);
+    var st=[["Estado","Cantidad"].map(H)];Object.keys(STATUS_TXT).forEach(function(k){var n=list.filter(function(x){return x.status===k}).length;if(n)st.push([{v:STATUS_TXT[k]},{v:n,t:"n"}])});
+    st.push([]);st.push([{v:"Reporte generado"},{v:Date.now(),t:"d"}]);
+    var d=new Date(),stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    download("Respuestas_DayOut_"+stamp+".xlsx",makeXlsx([{name:"Respuestas",rows:rows,widths:[6,17,28,20,60,40,24,14,17,17],filter:true},{name:"Resumen por área",rows:sum,widths:[28,13,15,12]},{name:"Resumen por estado",rows:st,widths:[30,17]}]));
+    amsg("Reporte Excel exportado con "+tot+" respuestas"+(demo?" (demo)":"")+".")}
+  catch(e){console.error(e);amsg("No se pudo armar el Excel: "+e.message)}});
+$("clearLog").addEventListener("click",async function(){if(mode!=="online"){amsg("El registro de respuestas solo existe en el modo online.");return}if(!canWrite()||!confirm("¿Borrar el REGISTRO de respuestas? El Excel dejará de incluir las respuestas anteriores. No se puede deshacer."))return;
+  try{var r=await api("DELETE","admin/log");amsg("Registro borrado ("+r.deleted+" respuestas).")}catch(e){amsg(e.message)}});
 // PNG del tablero
 function wrapLines(g,text,maxW){var words=String(text).split(" "),line="",n=1;for(var i=0;i<words.length;i++){var t=line+words[i]+" ";if(g.measureText(t).width>maxW&&line){n++;line=words[i]+" "}else line=t}return n}
 function wrap(g,text,x,y,maxW,lh,maxLines){var words=String(text).split(" "),line="",n=0;for(var i=0;i<words.length;i++){var t=line+words[i]+" ";if(g.measureText(t).width>maxW&&line){g.fillText(line.trim(),x,y);y+=lh;line=words[i]+" ";if(++n>=maxLines-1){var rest=words.slice(i).join(" ");while(g.measureText(rest+"…").width>maxW&&rest.length)rest=rest.slice(0,-1);g.fillText(rest+(rest.length<words.slice(i).join(" ").length?"…":""),x,y);return}}else line=t}g.fillText(line.trim(),x,y)}
