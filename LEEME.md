@@ -27,11 +27,11 @@ Tablero de corcho en vivo: cada persona sube su foto en Foods + su desafío 2027
 2. Acceso y QR → **Abrir modo pantalla** → pantalla completa (F11).
    Se ve el corcho, el QR, el contador y las últimas fotos. Se actualiza cada 4 segundos.
    Si nadie sube fotos durante 20 segundos, arranca el recorrido automático por las fotos.
-3. La gente escanea el QR, saca o elige una foto, completa nombre, área y desafío, acepta el consentimiento y la clava en el tablero.
+3. La gente escanea el QR, saca o elige una foto, completa nombre, área y su mensaje "Gracias a FOODS por: …", acepta el consentimiento y la clava en el tablero.
 
 ## Panel de debug (Shift + F · en celular: 5 toques sobre "DAY OUT 2026")
 - **Moderación:** activar "requiere aprobación" y aprobar/rechazar fotos pendientes.
-- **Fotos:** subir varias fotos a mano (arrastrar y soltar), editar nombre/área/desafío/inclinación, borrar.
+- **Fotos:** subir varias fotos a mano (arrastrar y soltar), editar nombre/área/agradecimiento/inclinación, borrar.
 - **Logos y decoración:** subir logos (PNG/SVG/JPG), agregar post-its y "Mover y editar en el tablero" (arrastrar, rotar, agrandar, capa, color, texto, borrar).
 - **Ajustes:** título, subtítulo, límite (140), chinches/cinta, desorden, velocidad de animaciones, recorrido automático, decoración por defecto.
 - **Exportar:** HTML con todas las fotos (funciona sin internet), ZIP con fotos + CSV, CSV, PNG del tablero en alta.

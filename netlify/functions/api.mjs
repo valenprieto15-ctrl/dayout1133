@@ -1,6 +1,6 @@
 // API del Moodboard Day Out 2026 · Foods × McCormick
 // Persistencia: Netlify Blobs (store "dayout-moodboard")
-//   m/<id>            metadata de cada aporte (JSON)
+//   m/<id>            metadata de cada aporte (JSON: nombre, área, "Gracias a FOODS por…")
 //   p/<id>/thumb|full fotos (binario)
 //   d/<id>            elementos decorativos (JSON)
 //   di/<id>           imagen de un elemento decorativo (binario)
@@ -131,7 +131,7 @@ export default async (req, context) => {
       let b; try { b = await req.json(); } catch { return json({ error: "Formato inválido." }, 400); }
       if (clean(b.website, 50)) return json({ ok: true, status: "ok", id: "" });
       if (CODE && clean(b.code, 20).toUpperCase() !== CODE) return json({ error: "El código del evento no es correcto." }, 403);
-      const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), area: clean(b.area, 40) };
+      const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), thanks: clean(b.thanks, 140), area: clean(b.area, 40) };
       if (r.name.length < 3) return json({ error: "Escribí tu nombre y apellido." }, 400);
       if (b.consent !== true) return json({ error: "Necesitamos tu consentimiento para mostrar la foto." }, 400);
       const full = decodeImage(b.full, MAX_FULL), thumb = decodeImage(b.thumb, MAX_THUMB);
@@ -167,13 +167,14 @@ export default async (req, context) => {
           const next = { ...prev };
           if (b.name !== undefined) next.name = clean(b.name, 60) || prev.name;
           if (b.challenge !== undefined) next.challenge = clean(b.challenge, 180) || prev.challenge;
+          if (b.thanks !== undefined) next.thanks = clean(b.thanks, 140);
           if (b.area !== undefined) next.area = clean(b.area, 40);
           if (b.tilt !== undefined) next.tilt = b.tilt === null || b.tilt === "" ? null : num(b.tilt, -30, 30, 0);
           if (b.status === "ok" || b.status === "pending") next.status = b.status;
           await store.setJSON(`m/${b.id}`, next);
           return json({ ok: true, item: next });
         }
-        const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), area: clean(b.area, 40) };
+        const r = { name: clean(b.name, 60), challenge: clean(b.challenge, 180), thanks: clean(b.thanks, 140), area: clean(b.area, 40) };
         if (r.name.length < 2) return json({ error: "Falta el nombre." }, 400);
         const full = decodeImage(b.full, MAX_FULL), thumb = decodeImage(b.thumb, MAX_THUMB);
         if (!full || !thumb) return json({ error: "Foto inválida o mayor a 2 MB." }, 400);
