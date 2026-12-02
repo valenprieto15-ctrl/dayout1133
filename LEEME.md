@@ -35,7 +35,7 @@ Tablero de corcho en vivo: cada persona sube su foto en Foods + su desafío 2027
 - **Logos y decoración:** subir logos (PNG/SVG/JPG), agregar post-its y "Mover y editar en el tablero" (arrastrar, rotar, agrandar, capa, color, texto, borrar).
 - **Ajustes:** título, subtítulo, límite (140), chinches/cinta, desorden, velocidad de animaciones, recorrido automático, decoración por defecto.
 - **Exportar:** HTML con todas las fotos (funciona sin internet), ZIP con fotos + CSV, CSV, PNG del tablero en alta.
-- **Demo:** 20/60/140 fotos de prueba (solo en tu dispositivo) y botones para probar animación, recorrido y festejo.
+- **Demo:** 20/60/120/140 fotos de prueba con mensajes "Gracias a FOODS por:" de distintos largos (solo en tu dispositivo) y botones para probar animación, recorrido y festejo.
 
 ## Antes del evento
 - Probá con 2 o 3 celulares y luego Exportar → **Borrar todas las fotos**.
